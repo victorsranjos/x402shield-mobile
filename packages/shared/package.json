@@ -1,0 +1,55 @@
+{
+  "name": "@x402shield/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./constants": {
+      "types": "./dist/src/constants.d.ts",
+      "default": "./dist/src/constants.js"
+    },
+    "./money": {
+      "types": "./dist/src/money.d.ts",
+      "default": "./dist/src/money.js"
+    },
+    "./solana": {
+      "types": "./dist/src/solana.d.ts",
+      "default": "./dist/src/solana.js"
+    },
+    "./x402": {
+      "types": "./dist/src/x402.d.ts",
+      "default": "./dist/src/x402.js"
+    },
+    "./supabase": {
+      "types": "./dist/src/supabase.d.ts",
+      "default": "./dist/src/supabase.js"
+    },
+    "./idl/x402shield_vault": {
+      "types": "./dist/src/idl/x402shield_vault.d.ts",
+      "default": "./dist/src/idl/x402shield_vault.js"
+    },
+    "./idl/x402shield_vault.json": "./src/idl/x402shield_vault.json",
+    "./idl/x402shield_vault_types": {
+      "types": "./dist/src/idl/x402shield_vault_types.d.ts",
+      "default": "./dist/src/idl/x402shield_vault_types.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "typescript": "^5.8.2"
+  }
+}

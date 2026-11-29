@@ -1,0 +1,25 @@
+{
+  "name": "x402shield-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "x402Shield Mobile — Solana Devnet x402 Firewall Proxy, Anchor Policy Engine & Android MWA Companion",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*",
+    "tests/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

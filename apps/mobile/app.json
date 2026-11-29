@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "x402Shield",
+    "slug": "x402shield-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "x402shield",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#090B0E",
+    "android": {
+      "package": "app.x402shield.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#090B0E"
+      },
+      "permissions": [
+        "android.permission.INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-secure-store",
+      "expo-font"
+    ]
+  }
+}
