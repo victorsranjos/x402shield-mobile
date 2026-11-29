@@ -1,0 +1,122 @@
+{
+  "project": "x402Shield Mobile",
+  "tagline": "Non-custodial Solana Mobile payment firewall & biometric 2FA signer for HTTP x402 AI agents",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "voice": "en-US-AndrewNeural",
+  "elevenlabsVoiceId": "JBFqnCBsd6RMkjVDRZzb",
+  "elevenlabsModel": "eleven_multilingual_v2",
+  "rate": "+2%",
+  "brand": {
+    "bg": "#090B0E",
+    "surface": "#12161C",
+    "elevated": "#1A2029",
+    "border": "#232A35",
+    "primary": "#10B981",
+    "amber": "#F59E0B",
+    "crimson": "#EF4444",
+    "threatBanner": "#991B1B",
+    "text": "#F8FAFC",
+    "muted": "#94A3B8",
+    "fontHeading": "Inter",
+    "fontMono": "JetBrains Mono"
+  },
+  "scenes": [
+    {
+      "id": "01-hook",
+      "chapter": "The x402 Agent Risk",
+      "type": "title-hook",
+      "headline": "x402Shield Mobile",
+      "subheadline": "Non-custodial Solana Mobile firewall & biometric 2FA for autonomous HTTP 402 agents",
+      "badges": ["Solana Devnet", "Anchor Policy Engine", "MWA v2", "@x402/svm"],
+      "narration": "Autonomous AI agents can now pay APIs inline using HTTP 402. One prompt injection hidden on a scraped webpage can drain an agent's wallet in seconds. Meet x402Shield Mobile: a non-custodial Solana Mobile payment firewall and biometric 2FA signer.",
+      "padBeforeSec": 0.35,
+      "padAfterSec": 0.45
+    },
+    {
+      "id": "02-problem",
+      "chapter": "Zero-Balance Ephemeral Drip",
+      "type": "problem-solution",
+      "headline": "Why Existing Agent Wallets Break",
+      "narration": "Spend caps stored inside an untrusted LLM runtime are trivial to bypass, while custom smart-wallet wrappers break unmodified x402 facilitators. x402Shield solves both with a Zero-Balance Ephemeral Drip architecture. Your treasury USDC stays locked inside an Anchor PolicyVault PDA on Solana, while the agent's hot key sits in a deterministic local proxy holding zero USDC and zero SOL at rest.",
+      "padBeforeSec": 0.25,
+      "padAfterSec": 0.4
+    },
+    {
+      "id": "03-vault-fast-path",
+      "chapter": "Live Demo: $0.01 Firecrawl Fast Path",
+      "type": "mobile-capture",
+      "capture": "captures/03-vault-fast-path.mp4",
+      "headline": "In-Policy Fast Path ($0.01 USDC)",
+      "subheadline": "Zero friction for trusted APIs, zero balance left behind",
+      "callouts": [
+        { "atSec": 2.0, "durationSec": 5.5, "label": "PolicyVault PDA · Protected Treasury", "tone": "emerald" },
+        { "atSec": 8.0, "durationSec": 6.0, "label": "Agent Hot Key · $0.00 USDC at Rest", "tone": "emerald" },
+        { "atSec": 15.0, "durationSec": 8.0, "label": "vault::drip_exact -> @x402/svm 200 OK", "tone": "emerald" }
+      ],
+      "narration": "Let's see it live on Android with Solana Mobile Wallet Adapter. Our protected treasury holds USDC under a fifty-cent per-request cap, while the agent wallet sits completely empty at zero dollars. When our agent requests a one-cent Firecrawl scrape, the local proxy verifies V12 protocol rules, triggers drip_exact on Solana Devnet, settles the standard TransferChecked header with the x402 facilitator, and returns to zero balance instantly.",
+      "padBeforeSec": 0.25,
+      "padAfterSec": 0.4
+    },
+    {
+      "id": "04-prompt-injection",
+      "chapter": "Live Demo: $25 Prompt-Injection Blocked",
+      "type": "mobile-capture",
+      "capture": "captures/04-prompt-injection.mp4",
+      "headline": "Prompt-Injection Attack Intercepted",
+      "subheadline": "$0.00 leaves the vault · 90-second biometric escalation",
+      "callouts": [
+        { "atSec": 2.5, "durationSec": 6.5, "label": "PolicyViolation::ExceedsPerTxCap", "tone": "crimson" },
+        { "atSec": 10.0, "durationSec": 7.5, "label": "90s Live Hold + Threat Diff Card", "tone": "amber" },
+        { "atSec": 18.5, "durationSec": 8.0, "label": "V12 Exploit -> Override Hard-Locked", "tone": "crimson" }
+      ],
+      "narration": "Now watch a real red-team attack. A poisoned webpage redirects the agent to rogue-api.xyz demanding twenty-five dollars with a spoofed origin signature. Pre-flight simulation halts the transaction on-chain before a single cent moves, holds the HTTP 402 retry for ninety seconds, and pushes a high-contrast Threat Diff Card to your phone. Because a V12 exploit was detected, the one-time approve button is hard-locked, leaving only safe actions.",
+      "padBeforeSec": 0.25,
+      "padAfterSec": 0.4
+    },
+    {
+      "id": "05-kill-switch",
+      "chapter": "Biometric Kill Switch & Dust Sweep",
+      "type": "mobile-capture",
+      "capture": "captures/05-kill-switch.mp4",
+      "headline": "On-Chain Kill Switch & Delegate Sweep",
+      "subheadline": "vault::kill_session · Verifiable Solscan Devnet Proof",
+      "callouts": [
+        { "atSec": 2.0, "durationSec": 6.5, "label": "Biometric MWA Signature", "tone": "amber" },
+        { "atSec": 9.0, "durationSec": 7.0, "label": "SessionKey PDA · is_active = false", "tone": "crimson" },
+        { "atSec": 16.5, "durationSec": 7.5, "label": "SPL Delegate Sweeps Mid-Flight Dust", "tone": "emerald" }
+      ],
+      "narration": "To neutralize a compromised agent permanently, tap Kill Agent and confirm with biometrics via Mobile Wallet Adapter. Our Anchor instruction flips the session key inactive on-chain and invokes the vault's SPL Token delegate authority to sweep any stalled mid-flight dust straight back into your treasury. Within seconds, you get verifiable on-chain proof with a direct Solscan Devnet link.",
+      "padBeforeSec": 0.25,
+      "padAfterSec": 0.4
+    },
+    {
+      "id": "06-policy-architecture",
+      "chapter": "Policy Guardrails & System Architecture",
+      "type": "policy-and-architecture",
+      "capture": "captures/06-policy.mp4",
+      "headline": "On-Chain Policy Engine & V12 Firewall",
+      "subheadline": "Program ID: 8nfon4oqQ1EfKV8oGqTfyHRvQuuMQEBB6XdoDjoaoL1p",
+      "narration": "In the Policy tab, you control security presets, per-request and rolling hourly velocity caps, and an on-chain merchant pubkey allowlist, while locked-on V12 checks block ApproveChecked spoofing and origin mismatches. Under the hood, our Android MWA app syncs via Supabase Realtime with the deterministic local proxy, our deployed Anchor vault on Solana Devnet, and unmodified x402 facilitators.",
+      "padBeforeSec": 0.25,
+      "padAfterSec": 0.4
+    },
+    {
+      "id": "07-outro",
+      "chapter": "Summary & Vision",
+      "type": "outro",
+      "headline": "x402Shield Mobile",
+      "subheadline": "Zero balance at rest. Hardware-grade biometric control. Native @x402/svm compatibility.",
+      "highlights": [
+        "Anchor PolicyVault deployed on Solana Devnet",
+        "Deterministic local proxy outside LLM trust boundary",
+        "Native Android MWA v2 biometric kill switch & SPL delegate sweep",
+        "Works with unmodified @x402/svm facilitators"
+      ],
+      "narration": "x402Shield Mobile is live end-to-end on Solana Devnet: an Anchor policy engine, a zero-trust local x402 proxy, real Firecrawl and red-team targets, and a native Android MWA companion app. Zero funds at rest, biometric kill switch, full x402 compatibility. Protect every autonomous payment with x402Shield.",
+      "padBeforeSec": 0.25,
+      "padAfterSec": 0.8
+    }
+  ]
+}

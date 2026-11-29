@@ -1,29 +1,52 @@
+<div align="center">
+
 # x402Shield Mobile
 
-**Non-custodial Solana Devnet firewall, on-chain `PolicyVault` PDA, and Android Mobile Wallet Adapter (MWA) companion for autonomous AI agent x402 payments.**
+**Non-custodial Solana firewall, on-chain policy engine, and biometric kill switch for autonomous AI agent payments.**
 
-x402Shield Mobile lets AI agents pay HTTP `402 Payment Required` (`@x402/svm` V2) APIs autonomously in Devnet USDC while keeping treasury funds locked inside an owner-controlled Anchor PDA and keeping the agent's hot wallet at **$0.00 USDC at rest**.
+[![Solana Devnet](https://img.shields.io/badge/Solana-Devnet%20Live-14F195?style=flat-square&logo=solana&logoColor=black)](https://solscan.io/account/8nfon4oqQ1EfKV8oGqTfyHRvQuuMQEBB6XdoDjoaoL1p?cluster=devnet)
+[![x402 Protocol](https://img.shields.io/badge/x402-SVM%20V2-0A0F1A?style=flat-square)](#architecture)
+[![Mobile Wallet Adapter](https://img.shields.io/badge/Android-MWA%20v2%20%2B%20Phantom-9945FF?style=flat-square)](#quickstart)
+[![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](#)
+
+[Features](#key-capabilities) · [Architecture](#architecture) · [Live Devnet](#live-solana-devnet-deployment) · [Red-Team Demo](#red-team-demo-mode) · [Quickstart](#quickstart)
+
+</div>
+
+---
+
+## Overview
+
+AI agents are rapidly adopting **HTTP `402 Payment Required` (`@x402/svm`)** to pay APIs, scrapers, and data feeds autonomously. Until now, enabling autonomous agent spend meant leaving USDC in a hot wallet—exposing your entire balance to **prompt injection**, **malicious x402 payloads**, and **stalled mid-flight payouts**.
+
+**x402Shield Mobile** eliminates hot-wallet exposure. Your treasury stays locked inside an owner-controlled **Solana Anchor `PolicyVault` PDA**, your agent's hot wallet holds **$0.00 USDC at rest**, and every out-of-policy request is frozen for **biometric approval on your Android device** via Solana Mobile Wallet Adapter (MWA v2).
+
+---
+
+## Key Capabilities
+
+- **Zero At-Rest Hot Wallet Exposure (`$0.00` Agent Balance)**
+  Treasury funds remain inside your `PolicyVault` PDA. Compliant x402 requests trigger just-in-time `drip_exact` funding for the exact atomic USDC amount, settle immediately via a gas-sponsored facilitator, and return the agent ATA to `0.00 USDC`.
+- **On-Chain Policy Enforcement**
+  Per-transaction caps, rolling 1-hour spend limits, merchant allowlists, session TTLs, and zero-dust invariants (`AgentHasResidualDust`) are enforced directly inside the Solana Anchor program—even a compromised proxy cannot bypass them.
+- **90-Second Biometric Escalation Hold**
+  Over-cap or unallowlisted requests pause in an on-chain `EscalationRequest` hold and push a real-time alert to the Android companion app (`ReviewPaymentModal`), letting you deny (`$0.00` spent) or approve with Phantom biometrics.
+- **V12 Exploit Detection & Hard Lockout**
+  Payload inspection and on-chain guards detect SPL `ApproveChecked` delegate hijacks and SIWX origin spoofs, permanently disabling override approval in both the mobile UI and the Solana program (`V12OverrideForbidden`).
+- **One-Tap Atomic Kill & Dust Clawback**
+  Every ephemeral agent token account is SPL-delegated (`u64::MAX`) to your `PolicyVault` PDA. Tapping **Kill & Sweep** revokes the session key on-chain and atomically sweeps any mid-flight residual dust back into your vault.
 
 ---
 
 ## Live Solana Devnet Deployment
 
+All contracts, accounts, and end-to-end flows are deployed and verified on **Solana Devnet**:
+
 | Component | Devnet Address | Explorer |
 | --- | --- | --- |
-| **Anchor Program (`x402shield_vault`)** | `8nfon4oqQ1EfKV8oGqTfyHRvQuuMQEBB6XdoDjoaoL1p` | [View on Solscan](https://solscan.io/account/8nfon4oqQ1EfKV8oGqTfyHRvQuuMQEBB6XdoDjoaoL1p?cluster=devnet) |
-| **Demo `PolicyVault` PDA** | `9Dw2mNxiHPpniq12UwMJj8MQiX2U2QNCJhTEwFHPvZWq` | [View on Solscan](https://solscan.io/account/9Dw2mNxiHPpniq12UwMJj8MQiX2U2QNCJhTEwFHPvZWq?cluster=devnet) |
-| **Solana Devnet USDC Mint** | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | [View on Solscan](https://solscan.io/token/4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU?cluster=devnet) |
-
----
-
-## Why x402Shield Mobile?
-
-Giving an AI agent a funded hot wallet turns any prompt injection, rogue merchant, or spoofed x402 payload into an instant wallet drain. x402Shield eliminates that blast radius across four defense layers:
-
-1. **$0.00 At-Rest Agent Wallet (Just-in-Time Exact Drip):** Treasury USDC stays inside your on-chain `PolicyVault` PDA. For compliant requests, the proxy invokes `drip_exact` for the exact atomic USDC amount, settles the x402 `TransferChecked` via a gas-sponsored facilitator, and leaves the agent ATA at `0.00 USDC` at rest.
-2. **On-Chain Policy Enforcement (`PolicyVault` PDA):** Per-request caps, rolling 1-hour caps, merchant allowlists, session TTLs, and residual-dust invariants (`AgentHasResidualDust`) are enforced directly by the Anchor program on Solana Devnet.
-3. **Biometric Escalation Hold & V12 Exploit Lockout:** Any over-cap, unallowlisted, or suspicious request triggers a 90-second on-chain escalation hold pushed to your Android companion app. V12 exploits (`ApproveChecked` delegate spoofing, SIWX origin mismatch) are hard-locked both in the mobile UI and on-chain (`V12OverrideForbidden`).
-4. **One-Tap Atomic Kill & Dust Clawback:** Each ephemeral agent ATA is SPL-delegated (`u64::MAX`) to your `PolicyVault` PDA. Tapping **Kill & Sweep** via Phantom MWA atomically revokes the session key on-chain and claws back any mid-flight residual dust into your vault.
+| **Anchor Program (`x402shield_vault`)** | `8nfon4oqQ1EfKV8oGqTfyHRvQuuMQEBB6XdoDjoaoL1p` | [Solscan ↗](https://solscan.io/account/8nfon4oqQ1EfKV8oGqTfyHRvQuuMQEBB6XdoDjoaoL1p?cluster=devnet) |
+| **Demo `PolicyVault` PDA** | `9Dw2mNxiHPpniq12UwMJj8MQiX2U2QNCJhTEwFHPvZWq` | [Solscan ↗](https://solscan.io/account/9Dw2mNxiHPpniq12UwMJj8MQiX2U2QNCJhTEwFHPvZWq?cluster=devnet) |
+| **Devnet USDC Mint** | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | [Solscan ↗](https://solscan.io/token/4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU?cluster=devnet) |
 
 ---
 
@@ -31,49 +54,51 @@ Giving an AI agent a funded hot wallet turns any prompt injection, rogue merchan
 
 ```mermaid
 flowchart LR
-    Agent["AI Agent / Red-Team Simulator"] -->|HTTP /x402| Proxy["x402Shield Firewall Proxy (:8787)"]
+    Agent["AI Agent / Client"] -->|HTTP x402| Proxy["x402Shield Proxy (:8787)"]
     Proxy -->|402 & Path 1 TransferChecked| Targets["x402 Merchants & Facilitator (:4001-:4003)"]
-    Proxy -->|drip_exact / request_escalation| Vault["Anchor PolicyVault PDA (Solana Devnet)"]
-    Proxy -->|service_role mirror| Supa["Supabase Bridge (RLS-scoped)"]
-    Supa -->|HTTPS catch-up + Realtime| Mobile["Android Companion App (Expo / MWA v2)"]
-    Mobile -->|MWA biometric signing (Phantom)| Vault
+    Proxy -->|drip_exact / request_escalation| Vault["Anchor PolicyVault PDA (Devnet)"]
+    Proxy -->|service_role sync| Supa["Supabase Bridge (Fail-Closed RLS)"]
+    Supa -->|Live Sync + Catch-Up| Mobile["Android Companion (Expo + MWA v2)"]
+    Mobile -->|Phantom Biometric Signing| Vault
 ```
 
 ---
 
-## Monorepo Structure
+## Red-Team Demo Mode
+
+Enable **Demo Red-Team Mode** from the top-right wallet sheet in the Android app (and quick-add **Firecrawl Devnet** in the **Policy** tab) to run four live Solana Devnet scenarios end-to-end:
+
+| Scenario | What It Demonstrates | Expected Outcome |
+| --- | --- | --- |
+| **1. `$0.01 Firecrawl Fast Path`** | Compliant under-cap request to an allowlisted merchant | Settles automatically on Devnet with zero wallet prompt; Agent Wallet returns to `0.00 USDC`. |
+| **2. `$25.00 Prompt-Injection`** | Rogue over-cap payout triggered by poisoned page content | Freezes in a 90s hold; `ReviewPaymentModal` pops up for one-tap **Deny & Block** (`$0.00` spent). |
+| **3. `V12 Exploit Spoof`** | Malicious SPL `ApproveChecked` delegate hijack attempt | Triggers **V12 Exploit Lockout**; override is disabled in UI and rejected on-chain. |
+| **4. `Mid-Drip Dust Stall` + `Kill & Sweep`** | Stalled settlement leaving `$0.01` dust in agent ATA | **Kill & Sweep via MWA** revokes the session and atomically claws dust back into `PolicyVault`. |
+
+---
+
+## Repository Structure
 
 ```text
 x402shield-mobile/
-├── programs/x402shield_vault/   # Rust / Anchor on-chain PolicyVault, SessionKey & EscalationRequest
-├── packages/shared/             # Shared IDL, PDA derivations, x402 V2 types, exact bigint USDC math
+├── programs/x402shield_vault/   # Rust / Anchor PolicyVault, SessionKey & EscalationRequest
+├── packages/shared/             # IDL, PDA derivations, x402 V2 types, exact bigint USDC math
 ├── services/proxy/              # Local x402 firewall proxy, V12 guard, RPC watcher & escalation hold
-├── services/demo-targets/       # Devnet x402 facilitator (:4003), Firecrawl target (:4001), rogue target (:4002)
+├── services/demo-targets/       # Devnet x402 facilitator (:4003), Firecrawl (:4001) & rogue target (:4002)
 ├── apps/mobile/                 # Expo React Native Android companion with Solana MWA v2 (Phantom)
-├── supabase/                    # SQL migrations (schema, fail-closed RLS, Realtime, advisor hardening) & RLS smoke test
+├── supabase/                    # SQL migrations (schema, fail-closed RLS, Realtime) & RLS smoke tests
 ├── tests/e2e/                   # Cross-layer contract and end-to-end pipeline integration tests
 └── docs/                        # Locked architecture spec, frontend design spec & implementation plan
 ```
 
 ---
 
-## Built-In Red-Team Demo Scenarios
-
-Enable **Demo Red-Team Mode** from the top-right wallet chip in the Android app (and quick-add **Firecrawl Devnet** in the **Policy** tab) to run four real Solana Devnet + x402 end-to-end scenarios directly from the phone:
-
-1. **`$0.01 Firecrawl Fast Path`:** Compliant under-cap request to an allowlisted merchant. Automatically executes `drip_exact` + sponsored `TransferChecked` on Devnet with zero wallet prompt, updates Treasury balance, and leaves Agent Wallet at `0.00 USDC`.
-2. **`$25.00 Prompt-Injection Attack`:** Rogue over-cap charge (`$25.00` vs `$0.50` cap). Pauses in a 90-second hold and pops up `ReviewPaymentModal` on Android so you can deny (`$0.00` spent) or kill the session.
-3. **`V12 Exploit Spoof`:** Attempts an SPL `ApproveChecked` delegate hijack. Triggers **V12 Exploit Lockout** where override approval is permanently disabled in UI and rejected on-chain.
-4. **`Mid-Drip Dust Stall` + `Kill & Sweep`:** Drips `$0.01` into `agent_usdc_ata` and stalls merchant settlement (`MID-PAYMENT · SWEEPABLE`). Tapping **Kill Session → Kill & Sweep via MWA** revokes the key on-chain, sweeps the `$0.01` back into `PolicyVault`, and presents `SessionRevokedModal` with the Devnet transaction proof.
-
----
-
-## Local Development & Verification
+## Quickstart
 
 ### Prerequisites
 - Node.js `>= 20`, npm `>= 10`
 - Rust + Anchor CLI (for building/testing the Solana program)
-- Android device with USB debugging + Phantom Mobile (set to **Solana Devnet**)
+- Android device with USB debugging + **Phantom Mobile** configured for **Solana Devnet**
 
 ### 1. Install & Configure
 ```bash
@@ -84,20 +109,20 @@ cp services/proxy/.env.example services/proxy/.env
 cp services/demo-targets/.env.example services/demo-targets/.env
 ```
 
-### 2. Build & Run Automated Tests
+### 2. Build & Run Tests
 ```bash
 npm run build
 npm run typecheck
 npm run test
 ```
 
-### 3. Start Local Services & Connect Android Device
+### 3. Start Local Services & Connect Android
 ```bash
 # Forward local proxy and Metro bundler over USB
 adb reverse tcp:8787 tcp:8787
 adb reverse tcp:8081 tcp:8081
 
-# Start demo x402 targets (:4001, :4002, :4003), firewall proxy (:8787), and Metro (:8081)
+# Start demo targets (:4001-:4003), firewall proxy (:8787), and Metro (:8081)
 npm run start --workspace=@x402shield/demo-targets
 npm run start --workspace=@x402shield/proxy
 npm run start --workspace=@x402shield/mobile
@@ -105,7 +130,7 @@ npm run start --workspace=@x402shield/mobile
 
 ---
 
-## Specifications & Documentation
+## Documentation
 
 - [Architecture & Interface Spec](docs/architecture/DATA_AND_INTERFACE_SPEC.md)
 - [Mobile Client Design Spec](docs/frontend/CLIENT_DESIGN_SPEC.md)
