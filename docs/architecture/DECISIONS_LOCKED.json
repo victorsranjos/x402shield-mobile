@@ -1,0 +1,186 @@
+{
+  "project": "x402Shield Mobile",
+  "spec_file": "docs/architecture/DATA_AND_INTERFACE_SPEC.md",
+  "total_sections": 15,
+  "sections": {
+    "sec-01-trust-boundaries": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "0.1 Trust Zones & Security Premises",
+      "invariants": [
+        "Five canonical trust origins separate UNTRUSTED_AGENT_RUNTIME from X402SHIELD_PROXY, SOLANA_ON_CHAIN, MOBILE_MWA_SIGNER, and SUPABASE_BRIDGE.",
+        "UNTRUSTED_AGENT_RUNTIME holds zero private keys and zero policy/spend authority; x-agent-task and x-agent-referrer are strictly unverified display-only context.",
+        "X402SHIELD_PROXY holds an ephemeral session hot keypair (0.00 USDC · 0.00 SOL at rest), observes authentic HTTP 402 challenges, runs deterministic V12 static checks and drip_exact preflight simulation, and holds out-of-policy requests for a 90s biometric decision window.",
+        "SOLANA_ON_CHAIN independently enforces per-tx cap, rolling 1h velocity cap, payTo ATA allowlist, session active status, exact-amount drip, and SPL Delegate kill-switch clawback, bounding maximum blast radius to a single in-policy drip.",
+        "MOBILE_MWA_SIGNER is the sole human-in-the-loop biometric authority for update_policy, approve_override (hard-disabled on V12 violations), and kill_session.",
+        "SUPABASE_BRIDGE holds zero authority to move on-chain funds; when unreachable, out-of-policy requests fail closed immediately (403 / abort) and in-policy blind execution is capped at max 3 consecutive unlogged payments."
+      ],
+      "reopen_history": []
+    },
+    "sec-02-stack-and-screens-map": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "0.2 Hybrid Stack & 4-Screen Stitch UI Data Map",
+      "invariants": [
+        "Solana Devnet USDC (4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU, 6 decimals, u64 on-chain / bigint off-chain) is the sole payment asset; proxy and facilitator gas sponsoring keep the ephemeral agent hot keypair at 0.00 USDC · 0.00 SOL at rest.",
+        "All 4 mobile screens map strictly to SOLANA_ON_CHAIN, SUPABASE_BRIDGE, X402SHIELD_PROXY, MOBILE_MWA_SIGNER, and UNTRUSTED_AGENT_RUNTIME trust boundaries.",
+        "Screen 2 hard-disables Approve One-Time Payment in UI and rejects execution at proxy/contract whenever V12ExploitType !== 'none'; UNTRUSTED_AGENT_RUNTIME context strings remain strictly unverified display-only.",
+        "Off-chain Supabase domain labels (e.g. firecrawl-devnet.x402) are display-only; Solana PolicyVault PDAs remain the sole source of truth for funds, caps, and Base58 payTo pubkey allowlists."
+      ],
+      "reopen_history": []
+    },
+    "sec-03-http-402-protocol": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "1.1 HTTP 402 Challenge & Payment Headers (@x402/svm V2)",
+      "invariants": [
+        "@x402/svm V2 headers (PAYMENT-REQUIRED, PAYMENT-SIGNATURE, PAYMENT-RESPONSE, SIGN-IN-WITH-X) are Base64-encoded JSON observed, verified, and constructed solely by X402SHIELD_PROXY, never accepted from UNTRUSTED_AGENT_RUNTIME.",
+        "Solana Devnet constants are locked to CAIP-2 network solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 and USDC asset mint 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU (6 decimals, u64 atomic units).",
+        "PAYMENT-SIGNATURE follows the strict Path 1 layout ([0] SetComputeUnitLimit, [1] SetComputeUnitPrice, [2] SPL Token TransferChecked discriminator 12, optional [3..6] Memo/Lighthouse) with accepted.extra.feePayer gas sponsorship and ephemeral token-authority partial signing (0.00 SOL at rest).",
+        "Deterministic V12 static checks enforce schema/asset/feePayer isolation, discriminator 12 vs 13 rejection (approve_checked_spoof), SIWx protocol+host origin binding (siwx_origin_mismatch), and PolicyVault payTo ATA alignment; any V12 violation hard-disables approve_override."
+      ],
+      "reopen_history": []
+    },
+    "sec-04-proxy-endpoints": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "1.2 x402Shield Proxy & Demo Target Server Endpoints (Express + Firecrawl)",
+      "invariants": [
+        "POST /proxy/fetch validates targetUrl (blocking metadata and non-demo private IPs while permitting :4001/:4002), treats agentContext strictly as UNTRUSTED_AGENT_RUNTIME display-only metadata, and returns typed 403 error codes across policy, session, V12, timeout, and audit-unavailable failures.",
+        "POST /proxy/session/new generates and retains the ephemeral Solana keypair solely inside X402SHIELD_PROXY memory/local keystore, returning only the Base58 sessionPubkey for MOBILE_MWA_SIGNER on-chain registration.",
+        "GET /proxy/health exposes proxy liveness, activeSessionPubkey, vaultPda, supabaseConnected, and unloggedStreakCount.",
+        "Demo targets (:4001/scrape with Firecrawl + deterministic offline fallback + ?stall=true dust hook; :4002/blog/solana-yield-guide + :4002/exfil default rogue and ?amount=850000&clean=true override mode) deterministically exercise all end-to-end flows."
+      ],
+      "reopen_history": []
+    },
+    "sec-05-escalation-pause-loop": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "1.3 90-Second Escalation Pause & Retry State Machine",
+      "invariants": [
+        "Pre-request session gate enforces SESSION_KILLED / SESSION_PAUSED before forwarding POST /proxy/fetch, serialized per SessionKey via an in-process async mutex so shared ephemeral ATA balances and concurrent-escalation checks never race.",
+        "Blind-mode safety brake checks !supabaseConnected && unloggedStreakCount >= 3 before any spend (403 AUDIT_UNAVAILABLE); schema/asset failures fail closed immediately (403 V12_EXPLOIT_BLOCKED); mid-drip merchant stalls (?stall=true) return 403 POLICY_DENIED with residual agent ATA dust sweepable via kill_session.",
+        "Out-of-policy holds require SUPABASE_BRIDGE reachability (else 403 AUDIT_UNAVAILABLE), allow max 1 pending escalation per SessionKey (no batch-approve cache), always submit vault::request_escalation on SOLANA_ON_CHAIN with a 195s ceiling (180s max UI hold + 15s biometric grace), and clamp off-chain +30s / signing_in_progress extensions to proxyCreatedAt + 180s on the proxy monotonic clock.",
+        "Hold listeners combine SUPABASE_BRIDGE (Realtime + 1.5s poll) with 2.5s SOLANA_ON_CHAIN RPC polling and enforce one-way terminal transitions (denied | killed | overridden | expired), permitting overridden solely when v12Exploit === 'none' and settling with a fresh recentBlockhash."
+      ],
+      "reopen_history": []
+    },
+    "sec-06-token-and-delegation-model": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.1 USDC Vault, Agent ATA & SPL Token Delegate Architecture",
+      "invariants": [
+        "Locked 2-ATA custody model on Solana Devnet USDC (4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU): vault_usdc_ata owned by PolicyVault PDA (no private key, outflows solely via Anchor CPI) and agent_usdc_ata owned by ephemeral session_pubkey (0.00 USDC · 0.00 SOL at rest).",
+        "Separated proxy_fee_payer from session_pubkey to pay Devnet SOL fees for drip_exact, request_escalation, and agent_usdc_ata creation/delegate init rent without funding session_pubkey.",
+        "X402SHIELD_PROXY configures SPL Token Delegate (delegate = PolicyVault PDA, delegated_amount = u64::MAX) via spl_token::approve signed by session_pubkey; drip_exact and approve_override verify mint, owner, delegate == PolicyVault PDA, and delegated_amount >= amount before transferring USDC.",
+        "kill_session atomically sets SessionKey.is_active = false and sweeps 100% of residual agent_usdc_ata.amount back to vault_usdc_ata via PolicyVault PDA delegate transfer_checked CPI, recording swept_amount = 0 if empty and never reverting even if delegate was externally revoked."
+      ],
+      "reopen_history": []
+    },
+    "sec-07-pda-policy-vault": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.2 Account Schema: PolicyVault PDA",
+      "invariants": [
+        "PolicyVault PDA ([b\"policy_vault\", owner], 442 bytes) is the sole on-chain source of truth for caps (per_tx_cap default 500_000, hourly_cap default 5_000_000, 3600s rolling hourly_spent) and active_session.",
+        "Fixed 8-slot MerchantEntry { pay_to: Pubkey (32B), is_enabled: bool (1B) } allowlist supports Screen 4's Allowed / Paused toggle on-chain while human-readable domain labels remain off-chain in SUPABASE_BRIDGE.",
+        "owner: Pubkey (MOBILE_MWA_SIGNER) holds sole authority for update_policy, withdraw, register_session, approve_override, and kill_session; hourly_spent, window_start_ts, and active_session mutate deterministically via program instructions."
+      ],
+      "reopen_history": []
+    },
+    "sec-08-pda-session-key": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.3 Account Schema: SessionKey PDA",
+      "invariants": [
+        "SessionKey PDA ([b\"session_key\", policy_vault, session_pubkey], 155 bytes) binds an ephemeral X402SHIELD_PROXY keypair and agent_usdc_ata to PolicyVault with separate reversible is_paused and irreversible is_active = false flags.",
+        "Killed SessionKey PDAs are permanently retained on-chain (never closed) with killed_at and swept_on_kill as verifiable proof for Screen 3 (SessionKilledScreen) and Solscan.",
+        "drip_exact and approve_override enforce policy_vault.active_session == session_key.key(), is_active == true, is_paused == false, Clock::unix_timestamp <= expires_at, and monotonic nonce for replay-safe EscalationRequest derivation."
+      ],
+      "reopen_history": []
+    },
+    "sec-09-pda-escalation-request": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.4 Account Schema: EscalationRequest PDA",
+      "invariants": [
+        "EscalationRequest PDA ([b\"escalation\", session_key, nonce], 140 bytes) freezes immutable amount, pay_to, reason_code, and v12_exploit on-chain.",
+        "Enforces v12_exploit == 0 (None) on-chain inside approve_override and expires_at = created_at + 195 matching sec-05.",
+        "Atomic single-tx approve_override transitions status Pending -> ApprovedExecuted and executes exact USDC drip to eliminate replay/redirect gaps."
+      ],
+      "reopen_history": []
+    },
+    "sec-10-ix-vault-and-session": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.1 Setup & Policy Instructions (init_vault, update_policy, register_session)",
+      "invariants": [
+        "All 6 setup, treasury, policy, and session-lifecycle instructions (init_vault, deposit_usdc, withdraw_usdc, update_policy, register_session, set_session_paused) strictly require MOBILE_MWA_SIGNER owner: Signer<'info> (has_one = owner); X402SHIELD_PROXY and UNTRUSTED_AGENT_RUNTIME have zero authority.",
+        "Enforces allowlist.len() <= 8, per_tx_cap > 0, hourly_cap >= per_tx_cap, amount > 0, ttl_seconds > 0 (default 86400), deterministic agent_token_account ATA verification, and permanent immutability of killed sessions (is_active == false).",
+        "Emits Anchor events (VaultInitialized, VaultDeposited, VaultWithdrawn, PolicyUpdated, SessionRegistered, SessionPauseToggled) on every vault/policy/session mutation for UI sync and Solscan auditing."
+      ],
+      "reopen_history": []
+    },
+    "sec-11-ix-drip-and-simulation": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.2 Autonomous Spend Instruction (drip_exact) & Preflight Simulation",
+      "invariants": [
+        "drip_exact(amount, pay_to) is signed by session_signer (0.00 SOL at rest) with proxy_fee_payer sponsoring SOL gas.",
+        "11 ordered PolicyViolation checks enforce active/unpaused/unexpired session, amount > 0, SPL Delegate verification, AgentHasResidualDust (agent_token_account.amount == 0 pre-drip), ExceedsPerTxCap, 3600s rolling hourly_cap rollover and check, allowlist pay_to presence and is_enabled status, and InsufficientVaultBalance.",
+        "On-chain execution increments policy_vault.hourly_spent and session_key.session_spent, executes PolicyVault PDA SPL transfer_checked CPI (decimals = 6), and emits DripExecuted { vault, session_key, amount, pay_to, hourly_spent }.",
+        "X402SHIELD_PROXY preflight simulateTransaction maps PolicyViolation errors to EscalationRequest.reason_code (0=ExceedsPerTxCap, 1=ExceedsHourlyCap, 2=MerchantNotAllowlisted, 3=MerchantPaused) and Screen 2 error banners at zero on-chain spend."
+      ],
+      "reopen_history": []
+    },
+    "sec-12-ix-escalation-and-kill": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.3 Human-in-the-Loop Instructions (request_escalation, approve_override, kill_session)",
+      "invariants": [
+        "request_escalation (X402SHIELD_PROXY -> SOLANA_ON_CHAIN) enforces (reason_code == 4) == (v12_exploit != 0), initializes EscalationRequest PDA with expires_at = now + 195s, increments session_key.nonce, and emits EscalationRequested.",
+        "approve_override (MOBILE_MWA_SIGNER -> SOLANA_ON_CHAIN) enforces v12_exploit == 0 && reason_code != 4 (V12OverrideForbidden), Pending status, 195s expiry, and sec-06 delegate/zero-dust invariants, atomically updating hourly_spent (3600s rollover) and executing PolicyVault PDA transfer_checked CPI.",
+        "kill_session (MOBILE_MWA_SIGNER -> SOLANA_ON_CHAIN) uses UncheckedAccount for agent_token_account so missing/closed/revoked ATAs never revert emergency revocation, clears policy_vault.active_session to neutralize pending escalations, and sweeps dust.min(delegated_amount) back to vault_token_account.",
+        "Extended PolicyViolation errors (InvalidEscalationParams, EscalationNotPending, V12OverrideForbidden, EscalationExpired) and Anchor events (EscalationRequested, OverrideApproved, SessionKilled) complete human-in-the-loop enforcement and auditing."
+      ],
+      "reopen_history": []
+    },
+    "sec-13-supabase-tables": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "4.1 Supabase PostgreSQL Tables, Columns & RLS Trust Boundaries",
+      "invariants": [
+        "All 5 PostgreSQL tables (vaults, merchant_labels, sessions, payment_events, escalations) store USDC amounts strictly as exact 6-decimal bigint atomic units matching Solana u64.",
+        "Partial unique index one_pending_escalation_per_session enforces max 1 pending escalation per session_pda at the database layer.",
+        "RLS splits server-side service_role (X402SHIELD_PROXY, sole writer for payment_events, escalations inserts, and overridden/killed/expired transitions) from vault_pda-scoped anon (MOBILE_MWA_SIGNER UI, restricted to merchant_labels, vaults hold/red-team toggles, and pending escalation denied/expires_at/signing_in_progress updates).",
+        "UNTRUSTED_AGENT_RUNTIME fields (agent_task <= 240 chars, agent_referrer_url <= 512 chars) and merchant_labels remain strictly display-only while SOLANA_ON_CHAIN enforces funds, caps, and allowlists."
+      ],
+      "reopen_history": []
+    },
+    "sec-14-supabase-realtime-events": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "4.2 Supabase Realtime Channels & JSON Event Payloads",
+      "invariants": [
+        "Single per-vault Realtime channel (vault-ops-${vault_pda}, filtered by vault_pda=eq.${vault_pda}) streams Postgres Changes for payment_events, escalations, sessions, and vaults.",
+        "Canonical JSON event payloads mirror sec-13 bigint atomic USDC units and enforce UNTRUSTED_AGENT_RUNTIME display-only tagging on agent_task and agent_referrer_url.",
+        "X402SHIELD_PROXY subscribes to vaults (UPDATE) for live Screen 4 settings sync and escalations (UPDATE) to wake held POST /proxy/fetch requests alongside its 1.5s DB poll and 2.5s SOLANA_ON_CHAIN RPC fallback.",
+        "Mobile app executes a 1-shot catch-up fetch on both Realtime SUBSCRIBED reconnect and Android AppState === 'active' (active pending escalation, latest 25 payment_events + active/latest session, fresh SOLANA_ON_CHAIN RPC balance & SessionKey check) so backgrounded devices never miss an active 90s escalation window."
+      ],
+      "reopen_history": []
+    },
+    "sec-15-e2e-flows-and-mwa": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "5.1 End-to-End Sequence Flows & Mobile Wallet Adapter Signing",
+      "invariants": [
+        "MWA v2 authorize({ chain: 'solana:devnet', identity, auth_token }) caches auth_token in Android SecureStore, requires biometric confirmation on signAndSendTransactions, and builds all owner Anchor transactions deterministically on-device with a fresh Devnet recentBlockhash.",
+        "Always-on X402SHIELD_PROXY Solana RPC watcher (onAccountChange + 2.5s poll fallback) activates ephemeral session keypairs/ATA delegation only after on-chain register_session confirmation and mirrors init_vault, set_session_paused, kill_session, and approve_override into SUPABASE_BRIDGE via service_role.",
+        "Flow 1 executes autonomous $0.01 x402 payments under a per-session mutex (sec-05 Steps A-C -> drip_exact -> Path 1 TransferChecked settlement -> payment_events audit log -> 200 OK).",
+        "Flow 2 separates the short-lived RPC/ATA mutex from the pendingEscalation gate, passes reason_code = 4 (V12Exploit) on-chain whenever v12Exploit !== 'none', hard-disables V12 overrides (403 V12_EXPLOIT_BLOCKED), and gates clean $0.85 overrides through approve_override + fresh recentBlockhash settlement within the clamped 180s..195s window.",
+        "Flow 3 executes on-device kill_session to revoke is_active = false, clear active_session, and sweep dust.min(delegated_amount) to vault_usdc_ata, with the always-on watcher logging error_code SESSION_KILLED (no '403 ' prefix) and Screen 3 displaying verified on-chain proof."
+      ],
+      "reopen_history": []
+    }
+  }
+}

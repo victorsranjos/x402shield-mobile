@@ -1,0 +1,418 @@
+{
+  "project": "x402Shield Mobile",
+  "spec_file": "docs/frontend/CLIENT_DESIGN_SPEC.md",
+  "schema_version": "1.0",
+  "sections": {
+    "fe-01-visual-system": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "0.1 Surgical Security-Ops Visual System & Shared Primitives",
+      "module": "Module 0 — Visual System, Navigation Shell & Master Inventory",
+      "invariants": [
+        "Surgical security-ops palette: #090B0E canvas, #12161C card surface, 1px solid #232A35 borders (#1A2029 elevated/pressed), #F8FAFC/#FFFFFF primary text, #94A3B8 secondary text, #64748B muted text, #10B981 emerald (safe), #F59E0B amber (warning/HTTP Hold), #EF4444/#991B1B crimson (threat/blocked/revoked/kill with #FFFFFF high-contrast banner text).",
+        "Typography: Inter for UI labels & prose (18-20sp SemiBold screen title, 12sp Uppercase tracked section header, 14sp body, 11sp Medium micro-badge) and JetBrains Mono with tabular-nums for numbers, money, Solana Base58 addresses/signatures, countdown timers, and protocol codes.",
+        "Strict exclusions: No Ethereum 0x hex formatting, no Bitcoin UTXO terminology, no neon glow gradients, no decorative charts, and no voice/audio features.",
+        "UntrustedContextBox (#0E1217 surface, dashed #334155 border, explicit UNVERIFIED AGENT CLAIM pill) must isolate all UNTRUSTED_AGENT_RUNTIME display fields (x-agent-task, x-agent-referrer) and render muted 'No agent context provided' when empty/null.",
+        "Base58Pill displays truncated Solana Base58 pubkey or tx signature (e.g., 7xKp...9mQz), always copies the full Base58 string to Android clipboard with 2-second 'Copied' feedback, and optionally opens Devnet Solscan.",
+        "DevModeToggle is a discrete compact DEV pill toggle defaulting to false (Simple View) in LOCAL_CLIENT_STATE; toggling switches Simple View vs. Developer View labels without resetting active forms or countdown timers.",
+        "ActionButton enforces minimum 48dp Android touch target height, explicit disabled/locked state (lock icon + block reason, ignores taps, never opens MWA), and loading state ('Confirming on Devnet...' spinner without optimistic MWA success)."
+      ],
+      "reopen_history": []
+    },
+    "fe-02-nav-and-inventory": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "0.2 App Shell, Navigation Tree & Master Screen/Modal Inventory",
+      "module": "Module 0 — Visual System, Navigation Shell & Master Inventory",
+      "invariants": [
+        "RootNavigator gates MainTabs (Vault, Alerts, Policy) behind OnboardingStack (ConnectWalletScreen -> VaultSetupScreen) until MWA connects and PolicyVault PDA exists on Devnet.",
+        "Slim Top Header (#090B0E, 1px solid #232A35 bottom divider) shows x402Shield shield mark on left and compact Devnet wallet chip on right; no DEV toggle clutter in the main header.",
+        "Bottom Tab Bar (#12161C, 1px solid #232A35 top border) has 3 equal tabs (Vault, Alerts, Policy) using #10B981 active / #64748B inactive; ALERTS badge (#EF4444 pill, #FFFFFF count) is shown only when pendingEscalationsCount >= 1.",
+        "Discrete DevModeToggle lives inside WalletAccountSheet (opened via the header wallet chip), completely separate from Policy and the main header.",
+        "Global Supabase Realtime listener sits above MainTabs, syncing on launch and Android foreground resume (plus Devnet RPC check against EscalationRequest PDA expiry) to drive the ALERTS badge and fullscreen ReviewPaymentModal.",
+        "FullscreenModals (ReviewPaymentModal, SessionRevokedModal) cover bottom tabs; pressing Android Back on ReviewPaymentModal minimizes to Alerts with the 90s hold still pending (never accidentally approves or denies).",
+        "DegradedConnectionBanner appears directly beneath the Slim Top Header whenever Solana Devnet RPC or Supabase Realtime is disconnected or reconnecting; RedTeamSimulatorSheet trigger stays hidden unless Demo Red-Team Mode is true.",
+        "All MWA biometric transactions (init_vault, register_session, update_policy, approve_override, kill_session, deposit/withdraw) await Solana Devnet confirmation before transitioning screens."
+      ],
+      "reopen_history": []
+    },
+    "fe-03-screen-connect-wallet": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "1.1 ConnectWalletScreen (MWA Wallet Connection Gate)",
+      "module": "Module 1 — Onboarding & MWA Wallet Connection States",
+      "invariants": [
+        "ConnectWalletScreen is the first screen in OnboardingStack (RootNavigator) with bottom tab bar and Slim Top Header wallet chip hidden.",
+        "Minimal surgical #090B0E obsidian canvas with x402Shield shield mark + wordmark (Inter SemiBold), SOLANA DEVNET StatusBadge, 1-line tagline, discrete 3-bullet TrustSummaryStrip (#94A3B8 13sp Inter with #10B981 indicators), conditional MwaMissingWalletNotice SecurityCard, and full-width Emerald #10B981 ActionButton (48dp+ height).",
+        "Persists MWA authToken and ownerPubkey in LOCAL_CLIENT_STATE (Android secure device storage) for Remember Me cold-launch auto-restore with zero private key or seed phrase storage.",
+        "Cold-launch restore shows brief 'Restoring wallet session...' check state while verifying MWA and querying PolicyVault PDA on Devnet RPC (getAccountInfo), auto-routing to MainTabs or VaultSetupScreen without flashing Connect unless restore fails or was revoked.",
+        "MwaMissingWalletNotice stays hidden by default and surfaces actionable troubleshooting + Retry ActionButton on NO_WALLET_FOUND, user-cancelled MWA sheet, or Devnet RPC PolicyVault check failure.",
+        "Connect CTA enforces double-tap guard by disabling with spinner ('Connecting wallet...' / 'Checking vault on Devnet...') while MWA handshake or initial Devnet RPC check is active.",
+        "No Supabase Realtime subscription runs on ConnectWalletScreen; Realtime starts only after PolicyVault resolves in MainTabs."
+      ],
+      "reopen_history": []
+    },
+    "fe-04-screen-vault-setup": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "1.2 VaultSetupScreen (First-Time PolicyVault Creation)",
+      "module": "Module 1 — Onboarding & MWA Wallet Connection States",
+      "invariants": [
+        "VaultSetupScreen is the second screen in OnboardingStack (bottom tabs hidden), shown only when MWA is connected and Devnet RPC confirms no PolicyVault PDA exists for ownerPubkey.",
+        "Header renders 'Create Protected Vault' (Inter SemiBold), Base58Pill (7xKp...9mQz), and quiet 'Disconnect' action that clears local MWA session back to ConnectWalletScreen.",
+        "WalletBalancePreview reads live Devnet SOL and USDC ATA balances from SOLANA_ON_CHAIN (JetBrains Mono tabular-nums) with a manual Refresh button; no Supabase Realtime runs on this screen.",
+        "PresetSelector offers 3 tiles on #12161C (Strict: $0.25/req · $2.00/hr; Balanced [Default]: $0.50/req · $5.00/hr; Power Agent: $2.00/req · $25.00/hr) with #10B981 active border; InitialDepositSelector provides $0/$10/$25/$50 pills plus custom USDC input validated in 6-decimal atomic integer units.",
+        "LowBalanceGuardNotice displays a crimson blocking SecurityCard if walletSolBalance < 0.01 or depositAmount > walletUsdcBalance, and a soft amber non-blocking notice if walletUsdcBalance === 0 (allowing $0 empty vault creation).",
+        "'Create Vault via MWA' ActionButton is enabled only when walletSolBalance >= 0.01, valid depositAmount <= walletUsdcBalance, balances finished loading, and no tx is in flight; signing/confirmation shows 'Confirming on Devnet...' spinner, preserves preset/deposit on cancel/error, and verifies PolicyVault PDA via RPC before entering MainTabs (Vault).",
+        "SessionKey pairing (register_session) is intentionally deferred to Vault/SessionRevoked flows so newly created vaults start with zero active agent sessions."
+      ],
+      "reopen_history": []
+    },
+    "fe-05-screen-vault": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.1 VaultOverviewScreen (Vault Tab — Screen Level)",
+      "module": "Module 2 — Vault Tab (Vault Overview & Live x402 Activity)",
+      "invariants": [
+        "VaultOverviewScreen is the first tab inside MainTabs (below Slim Top Header and DegradedConnectionBanner), implemented as a single vertical FlatList owning PendingEscalationBanner, VaultBalancesCard, SessionStatusCard, conditional RedTeamTriggerBar, LiveActivityFeed, and FirstRunTourBanner.",
+        "Deliberate trims vs. web prototype: standard mobile pull-to-refresh (#10B981 tint) replaces a redundant Sync Vault button, and Kill is the single unambiguous emergency stop with no soft-Pause control.",
+        "Shows #12161C/#1A2029 loading skeletons on initial mount and an inline retry card ('Couldn't reach Solana Devnet — Pull down to retry') on initial RPC failure—never flashes fake $0.00 treasury balances.",
+        "PendingEscalationBanner appears only when pendingEscalationsCount >= 1; FirstRunTourBanner appears only when txCount === 0 && !tourDismissed; RedTeamTriggerBar stays hidden unless redTeamMode === true in WalletAccountSheet; SessionStatusCard shows 'No Active Proxy Session — Pair Ephemeral Key' when no active SessionKey PDA exists on-chain.",
+        "SOLANA_ON_CHAIN Devnet RPC drives PolicyVault balance, per-tx cap, 1h rolling spend/cap, SessionKey active state, and agent ephemeral ATA USDC/SOL balances; SUPABASE_BRIDGE drives initial last-50 feed rows + Realtime push; UNTRUSTED_AGENT_RUNTIME tags remain isolated.",
+        "Refreshes SOLANA_ON_CHAIN treasury and 1h velocity state on mount, pull-to-refresh, Android foreground resume, post-MWA confirmation (Deposit, Withdraw, Kill, Register Session), and Realtime drip_exact payment settlement."
+      ],
+      "reopen_history": []
+    },
+    "fe-05a-comp-pending-escalation-banner": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.2 Component — PendingEscalationBanner",
+      "module": "Module 2 — Vault Tab (Vault Overview & Live x402 Activity)",
+      "invariants": [
+        "PendingEscalationBanner mounts at the top of VaultOverviewScreen FlatList header directly below DegradedConnectionBanner, reusing StatusBadge (HTTP HOLD) and SecurityCard threat styling (#991B1B surface, 1px solid #EF4444, 12px radius, #FFFFFF text).",
+        "Hidden when pendingEscalationsCount === 0 and expiry flash is inactive; visible when >= 1 active escalation has expiresAt > now or during the ~3.5s expiry flash.",
+        "Displays HTTP HOLD · MM:SS countdown badge (JetBrains Mono tabular-nums), blocked USDC amount + merchant domain, optional '1 of N' pill when pendingEscalationsCount > 1, and 'Review →' affordance.",
+        "Pending escalation ID, amount (u64 6-decimal atomic USDC), merchant domain/URL, reason/V12 flag, and expiresAt come from SUPABASE_BRIDGE (global Realtime + catch-up query backed by EscalationRequest PDA); remainingSeconds = Math.max(0, expiresAt - now) and 3.5s showExpiredFlash live in LOCAL_CLIENT_STATE.",
+        "Runs a 1s useEffect interval only while mounted/visible and cleans up timers on unmount or resolution.",
+        "Tapping opens fullscreen ReviewPaymentModal directly on the most urgent (earliest expiresAt) pending escalation; reaching 00:00 on Vault swaps to non-tappable 'Hold Expired — Auto-Blocked ($0.00 spent)' for ~3.5s before hiding cleanly."
+      ],
+      "reopen_history": []
+    },
+    "fe-05b-comp-vault-balances-card": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.3 Component — VaultBalancesCard",
+      "module": "Module 2 — Vault Tab (Vault Overview & Live x402 Activity)",
+      "invariants": [
+        "VaultBalancesCard mounts in VaultOverviewScreen FlatList header directly below PendingEscalationBanner, composing SecurityCard, Base58Pill, StatusBadge, and ActionButton.",
+        "Hero Treasury SecurityCard (#12161C, 1px solid #232A35) renders 'Protected Treasury' (Simple View) or 'PolicyVault PDA' + Base58Pill (DEV mode), JetBrains Mono tabular-nums #F8FAFC USDC balance, 'Max $X.XX / request' subline, and side-by-side Deposit (#10B981) / Withdraw (#232A35 outline) ActionButtons.",
+        "Compact Agent Strip directly below (#0E1217/#12161C, 1px solid #232A35) renders 'Agent Wallet' / 'Agent Hot Key', '0.00 USDC · 0.00 SOL' (JetBrains Mono tabular-nums), and StatusBadge flipping from emerald 'EMPTY AT REST' (agentUsdcBalance === 0) to amber 'MID-PAYMENT · SWEEPABLE' (agentUsdcBalance > 0).",
+        "Shows skeleton placeholders during initial RPC load; Withdraw disables when treasuryUsdcBalance === 0 (0n atomic) or RPC is loading/errored; Deposit stays enabled once loaded with zero wallet USDC handled via 'Need Devnet USDC' hint in VaultTransferModal.",
+        "treasuryUsdcBalance, perTxCap, agentUsdcBalance, agentSolBalance, and vaultPda come strictly from SOLANA_ON_CHAIN Devnet RPC using 6-decimal atomic u64/bigint integers without floating-point drift; developerMode labels live in LOCAL_CLIENT_STATE.",
+        "Refreshed by VaultOverviewScreen on mount, pull-to-refresh, Android foreground resume, post-MWA confirmation (Deposit/Withdraw/Kill), and Realtime settled-payment events."
+      ],
+      "reopen_history": []
+    },
+    "fe-05c-comp-session-status-card": {
+      "status": "LOCKED",
+      "version": 2,
+      "title": "2.4 Component — SessionStatusCard",
+      "module": "Module 2 — Vault Tab (Vault Overview & Live x402 Activity)",
+      "invariants": [
+        "SessionStatusCard mounts in VaultOverviewScreen FlatList header directly below VaultBalancesCard, composing SecurityCard (#12161C, 1px solid #232A35), Base58Pill, StatusBadge, and ActionButton.",
+        "Switches strictly on SOLANA_ON_CHAIN SessionKey PDA (is_active and expiresAt) between mutually exclusive Active State (rolling 1h velocity meter + Kill / Kill & Sweep ActionButton) and No-Session State (NO ACTIVE SESSION / REVOKED StatusBadge + Pair Ephemeral Key ActionButton).",
+        "Rolling 1h velocity meter uses JetBrains Mono tabular-nums ('$0.04 / $5.00') with progress fill Emerald (#10B981) < 80%, Amber (#F59E0B) >= 80%, and Crimson (#EF4444) >= 100%.",
+        "Kill ActionButton (#991B1B, 48dp+) displays 'Kill & Sweep' when agentUsdcBalance > 0n, disables with 'Confirming on Devnet...' spinner when an MWA tx is confirming, routes through KillSessionConfirmModal -> MWA biometric kill_session, awaits Devnet finality, refreshes RPC, and opens SessionRevokedModal.",
+        "Pair Ephemeral Key ActionButton (#10B981, 48dp+) opens ProvisionSessionSheet (Paste Base58 Pubkey + optional Local Proxy URL POST /proxy/session/new fetch returning { sessionPubkey } from X402SHIELD_PROXY per locked sec-04, skipping camera QR scanning) and triggers MWA biometric register_session awaiting Devnet finality.",
+        "Optional subtle 'View Proof' link appears in No-Session state only when a recently revoked session proof exists and opens SessionRevokedModal; tapping Base58Pill copies full sessionPubkey off-chain.",
+        "Refreshed by VaultOverviewScreen on mount, pull-to-refresh, Android foreground resume, Realtime settled drip_exact, and post-MWA finality (kill_session or register_session)."
+      ],
+      "reopen_history": [
+        "v2: User approved updating Proxy URL fetch endpoint from GET /session-pubkey to POST /proxy/session/new to match locked backend sec-04/sec-15 in DATA_AND_INTERFACE_SPEC.md."
+      ]
+    },
+    "fe-05d-comp-red-team-trigger-bar": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.5 Component — RedTeamTriggerBar & RedTeamSimulatorSheet",
+      "module": "Module 2 — Vault Tab (Vault Overview & Live x402 Activity)",
+      "invariants": [
+        "RedTeamTriggerBar mounts in VaultOverviewScreen FlatList header directly below SessionStatusCard, composing SecurityCard (#12161C, 1px solid rgba(245, 158, 11, 0.4) amber border), Amber 'RED-TEAM DEMO' StatusBadge, and 'Launch Demo Scenario' trigger.",
+        "RedTeamTriggerBar is strictly hidden (null) by default when redTeamMode === false and is revealed only when Demo Red-Team Mode is toggled ON inside WalletAccountSheet.",
+        "Tapping RedTeamTriggerBar opens RedTeamSimulatorSheet (ActionAndDetailSheets) containing a saved Proxy URL input (LOCAL_CLIENT_STATE) and 4 real-pipeline hackathon demo buttons: $0.01 Firecrawl Fast Path (in-policy drip_exact), $25.00 Prompt-Injection Attack (spend-cap HTTP HOLD), V12 Exploit Spoof (ApproveChecked/SIWx origin mismatch override lockout test), and Mid-Drip Dust Stall ($0.01 agent ATA dust for Kill & Sweep).",
+        "Scenario buttons call real X402SHIELD_PROXY endpoint (POST <proxyUrl>/demo/simulate) with no MWA prompt to launch the scenario and zero local UI mocking; all resulting feed rows, HTTP HOLD modals, and Devnet balances flow authentically via SUPABASE_BRIDGE Realtime and SOLANA_ON_CHAIN.",
+        "Scenario buttons disable with 'Triggering proxy...' while POST <proxyUrl>/demo/simulate is in flight and display a clear inline error ('Proxy unreachable' or empty URL error) without crashing when unreachable or misconfigured."
+      ],
+      "reopen_history": []
+    },
+    "fe-05e-comp-live-activity-feed": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "2.6 Component — LiveActivityFeed, ActivityFeedRow & TransactionDetailSheet",
+      "module": "Module 2 — Vault Tab (Vault Overview & Live x402 Activity)",
+      "invariants": [
+        "LiveActivityFeed renders inside VaultOverviewScreen FlatList body (compact #12161C search input + All/Paid/Blocked pills + ActivityFeedRow items) and launches TransactionDetailSheet (ActionAndDetailSheets) on row tap, composing SecurityCard, StatusBadge, Base58Pill, and UntrustedContextBox.",
+        "ActivityFeedRow (#12161C, 1px solid #232A35, 12px radius) displays merchant domain/service name, timestamp, JetBrains Mono tabular-nums USDC amount, and StatusBadge (PAID emerald, HTTP HOLD/OVERRIDDEN amber, BLOCKED/V12 BLOCKED crimson).",
+        "Empty states distinguish zero loaded rows ('No agent activity yet' card) from filtered/search zero matches ('No matching transactions' card with 'Clear filters' action).",
+        "TransactionDetailSheet displays verified USDC amount + payTo Base58Pill, Solscan Devnet tx proof link (https://solscan.io/tx/<sig>?cluster=devnet) ONLY when txSignature exists (hidden on BLOCKED/HTTP HOLD $0.00 spent items), UntrustedContextBox ('UNVERIFIED AGENT CLAIM') wrapping x-agent-task and x-agent-referrer, and a DEV-only technical block (raw HTTP 402 header + Anchor error code) hidden unless developerMode === true.",
+        "Initial mount and pull-to-refresh fetch last 50 rows from SUPABASE_BRIDGE (verified by X402SHIELD_PROXY / SOLANA_ON_CHAIN); global SUPABASE_BRIDGE Realtime prepends new rows and updates existing HTTP HOLD rows in place without resetting scroll position, while filter/search run client-side instantaneously."
+      ],
+      "reopen_history": []
+    },
+    "fe-06-screen-alerts": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.1 AlertsScreen (Alerts Tab — Pending Escalation Queue & Audit History)",
+      "module": "Module 3 — Alerts Tab & Fullscreen ReviewPaymentModal",
+      "invariants": [
+        "AlertsScreen is the second tab inside MainTabs (below Slim Top Header and DegradedConnectionBanner), composing SecurityCard, StatusBadge, Base58Pill, and ActionButton.",
+        "Pins Active Holds Queue (pendingEscalationsCount >= 1) with urgent #991B1B/#12161C cards (HTTP HOLD · MM:SS JetBrains Mono tabular-nums countdown, blocked USDC amount, merchant domain, conditional V12 LOCKED StatusBadge, 'Review Payment →' CTA) above a read-only chronological Past Escalations FlatList.",
+        "Swaps Active Holds Queue cleanly to a calm #12161C SecurityCard with Emerald #10B981 'ZERO ACTIVE THREATS' StatusBadge and 'All agent payments are currently within policy.' when pendingEscalationsCount === 0, hiding the ALERTS crimson bottom-tab badge.",
+        "When an active hold countdown hits 00:00, it transitions cleanly out of Active Holds into Past Escalations as EXPIRED ($0.00 spent); resolved statuses (DENIED, OVERRIDDEN, KILLED, EXPIRED) are strictly immutable with zero swipe-to-delete.",
+        "Active holds and past escalations come from SUPABASE_BRIDGE (initial mount, #10B981 pull-to-refresh, global Realtime push, and Android foreground resume catch-up, backed by EscalationRequest PDA), while remainingSeconds = Math.max(0, expiresAt - now) runs via a single 1s useEffect interval in LOCAL_CLIENT_STATE only while pendingEscalationsCount >= 1.",
+        "Tapping an active hold card opens fullscreen ReviewPaymentModal for that escalationId; tapping a past escalation row opens read-only TransactionDetailSheet (with UntrustedContextBox and Solscan link only when OVERRIDDEN with txSignature)."
+      ],
+      "reopen_history": []
+    },
+    "fe-07-modal-review-payment": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.2 Modal — ReviewPaymentModal (Fullscreen Escalation Diff Card — Modal Level)",
+      "module": "Module 3 — Alerts Tab & Fullscreen ReviewPaymentModal",
+      "invariants": [
+        "ReviewPaymentModal is a fullscreen modal inside FullscreenModals (RootNavigator) covering both the Bottom Tab Bar and Slim Top Header, using a #090B0E obsidian canvas with a scrollable middle ScrollView and sticky SafeHierarchyActionBar footer.",
+        "Owns HoldTimerHeader, ThreatSummaryBanner, TransactionDiffCard, and SafeHierarchyActionBar, using #12161C cards (1px solid #232A35), #991B1B threat accents, and JetBrains Mono tabular-nums for timers, amounts, and Base58 addresses.",
+        "Auto-presents fullscreen on foreground SUPABASE_BRIDGE Realtime escalation arrival or on tap from PendingEscalationBanner (Vault) or Alerts active hold card; closes cleanly on external Realtime resolution (or transitions to SessionRevokedModal if killed).",
+        "Enforces an honest expiresAt - now countdown with zero fake pause or +30s extend buttons; on mid-review expiry (remainingSeconds === 0), disables Approve One-Time Override and Deny Payment, displays '90s Hold Expired — Auto-Blocked ($0.00 Spent)' with a Close button, and keeps Kill Session & Revoke Key available if the session is still active.",
+        "Android hardware Back safely minimizes ReviewPaymentModal back to the Alerts tab with the 90s hold still pending (never accidentally approves or denies).",
+        "Escalation payload comes from SUPABASE_BRIDGE (verified by X402SHIELD_PROXY and backed by EscalationRequest PDA), x-agent-task and x-agent-referrer come from UNTRUSTED_AGENT_RUNTIME inside UntrustedContextBox, and remainingSeconds/isExpired/inFlightAction/developerMode live in LOCAL_CLIENT_STATE.",
+        "Re-syncs against SUPABASE_BRIDGE and EscalationRequest PDA on Android foreground resume and awaits Devnet finality on MWA actions (kill_session, approve_override) before dismissing or transitioning."
+      ],
+      "reopen_history": []
+    },
+    "fe-07a-comp-hold-timer-header": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.3 Component — HoldTimerHeader",
+      "module": "Module 3 — Alerts Tab & Fullscreen ReviewPaymentModal",
+      "invariants": [
+        "HoldTimerHeader is a sticky #090B0E header bar (1px solid #232A35 bottom divider) pinned at the top of ReviewPaymentModal, composing StatusBadge.",
+        "Left side renders a Minimize chevron affordance (48dp tap target) that safely minimizes ReviewPaymentModal back to the Alerts tab while keeping the 90s hold active and ALERTS badge preserved (identical to safe Android Back).",
+        "Center/left displays 'Review Payment' (Inter SemiBold) paired with an Emerald #10B981 StatusBadge reading '$0.00 LEFT YOUR WALLET' in Simple View or 'HALTED ON-CHAIN' when developerMode === true.",
+        "Right side renders the honest countdown pill in JetBrains Mono with tabular-nums (no horizontal jitter): Amber #F59E0B 'HTTP HOLD · MM:SS' while remainingSeconds > 15, Crimson #EF4444 at remainingSeconds <= 15, and Crimson 'EXPIRED · 00:00' at remainingSeconds === 0 / isExpired === true, with strictly zero fake pause or +30s extend controls.",
+        "expiresAt comes from SUPABASE_BRIDGE (backed by EscalationRequest PDA), while remainingSeconds = Math.max(0, expiresAt - now), isExpired, and developerMode live in LOCAL_CLIENT_STATE driven by parent ReviewPaymentModal's 1s deadline-diff tick and cleaned up on modal unmount."
+      ],
+      "reopen_history": []
+    },
+    "fe-07b-comp-threat-banner": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.4 Component — ThreatSummaryBanner",
+      "module": "Module 3 — Alerts Tab & Fullscreen ReviewPaymentModal",
+      "invariants": [
+        "ThreatSummaryBanner is the first card inside ReviewPaymentModal's scrollable middle body, directly below HoldTimerHeader, composing SecurityCard and StatusBadge.",
+        "Color-codes threat severity cleanly: V12 Exploit (v12Exploit !== 'none' && !isExpired) uses high-contrast Crimson #991B1B (1px solid #EF4444, #FFFFFF text) with 'V12 LOCKED' StatusBadge and override-locked warning; Pure Policy Breach (v12Exploit === 'none' && !isExpired) uses #12161C SecurityCard with Amber #F59E0B border/tint and 'POLICY BREACH' StatusBadge; Expired State (isExpired === true) switches immediately to #12161C SecurityCard with #EF4444 border reading '90s Hold Expired — Auto-Blocked ($0.00 Spent)'.",
+        "DEV mode (developerMode === true in LOCAL_CLIENT_STATE) appends the exact JetBrains Mono protocol/Anchor error code (e.g., PolicyViolation::ExceedsPerTxCap, V12::ApproveCheckedSpoof, V12::SiwxOriginMismatch).",
+        "Strictly isolates verified X402SHIELD_PROXY/SOLANA_ON_CHAIN threat data (v12Exploit, violationCode, reason, atomic u64 requested amount, perTxCap delivered via SUPABASE_BRIDGE) and is strictly forbidden from rendering any UNTRUSTED_AGENT_RUNTIME strings (x-agent-task, x-agent-referrer).",
+        "Pure read-only informational banner with zero tap side effects, updating synchronously when isExpired flips at 00:00 or developerMode toggles."
+      ],
+      "reopen_history": []
+    },
+    "fe-07c-comp-transaction-diff-card": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.5 Component — TransactionDiffCard",
+      "module": "Module 3 — Alerts Tab & Fullscreen ReviewPaymentModal",
+      "invariants": [
+        "TransactionDiffCard renders inside ReviewPaymentModal's scrollable body directly below ThreatSummaryBanner, composing SecurityCard, Base58Pill, StatusBadge, and UntrustedContextBox.",
+        "Strictly isolates two trust zones: Zone 1 Verified Firewall Diff (SecurityCard #12161C, 1px solid #232A35) displaying Vault Impact ($Before -> $After in JetBrains Mono tabular-nums), Paywall Origin + SIWx StatusBadge (MATCH emerald / MISMATCH crimson), Instruction Check (TransferChecked emerald vs ApproveChecked spoof crimson), Destination payTo ATA Base58Pill + allowlist StatusBadge (ALLOWLISTED emerald / UNRECOGNIZED amber), and Facilitator & Session (@x402/svm · Devnet + sessionPubkey Base58Pill).",
+        "Zone 2 strictly confines UNTRUSTED_AGENT_RUNTIME fields (x-agent-task, x-agent-referrer) inside dashed #334155 UntrustedContextBox with the 'UNVERIFIED AGENT CLAIM' pill (or muted 'No agent context provided' when empty/null).",
+        "Collapsible 'Raw HTTP 402 & Technical Details' accordion starts collapsed by default (isRawExpanded === false in LOCAL_CLIENT_STATE) and toggles open/closed in 1 tap for all users (not gated by DEV mode) without resetting scroll position, showing JetBrains Mono raw PAYMENT-REQUIRED header and preflight simulation log.",
+        "Verified 402 amount (u64 6-decimal atomic), originUrl, payToAta, siwxStatus, instructionType, facilitator, raw402Header, and preflight simulation log come from X402SHIELD_PROXY (via SUPABASE_BRIDGE), while Vault Impact pre/post delta subtracts X402SHIELD_PROXY authentic 402 amount from SOLANA_ON_CHAIN PolicyVault balance.",
+        "Off-chain actions only: tapping accordion toggles isRawExpanded, and tapping payTo or sessionPubkey Base58Pill copies the full Base58 Solana address to clipboard."
+      ],
+      "reopen_history": []
+    },
+    "fe-07d-comp-safe-action-bar": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "3.6 Component — SafeHierarchyActionBar",
+      "module": "Module 3 — Alerts Tab & Fullscreen ReviewPaymentModal",
+      "invariants": [
+        "SafeHierarchyActionBar is a sticky #090B0E/#12161C bottom footer inside ReviewPaymentModal (1px solid #232A35 top divider) composing 48dp+ ActionButtons in strict safe-first top-to-bottom hierarchy: Deny Payment (Safe Default) (#10B981), Kill Session & Revoke Key (#991B1B), and Approve One-Time Override (#F59E0B).",
+        "Approve One-Time Override is strictly hard-disabled (locked #1A2029 with lock icon and 'Locked: V12 Exploit Detected') whenever v12Exploit !== 'none' (approve_checked_spoof or siwx_origin_mismatch), OR isExpired === true, OR inFlightAction !== null; enabled only for pure policy breaches while remainingSeconds > 0.",
+        "On isExpired === true (00:00), Deny and Approve are disabled/replaced by 'Close' while Kill Session & Revoke Key remains available if sessionIsActive === true.",
+        "In-flight guard (inFlightAction !== null) disables all buttons and displays 'Aborting hold...' (Deny) or 'Confirming on Devnet...' (MWA txs) with zero optimistic UI mutation prior to confirmation.",
+        "Deny Payment calls off-chain X402SHIELD_PROXY/SUPABASE_BRIDGE abort ($0.00 spent), keeps SessionKey alive, decrements ALERTS badge, and closes ReviewPaymentModal.",
+        "Kill Session & Revoke Key routes through KillSessionConfirmModal -> MWA biometric kill_session -> awaits Devnet finality -> refreshes RPC -> transitions to SessionRevokedModal; Approve One-Time Override routes through OverrideConfirmModal (echoing exact USDC amount & payTo ATA) -> MWA biometric approve_override -> awaits Devnet finality -> refreshes RPC -> closes modal.",
+        "Catches late-sign on-chain EscalationRequest expiry safely with 'Hold expired before confirmation — $0.00 spent', and cancelling MWA on Approve or Kill returns cleanly to ReviewPaymentModal with remaining countdown intact."
+      ],
+      "reopen_history": []
+    },
+    "fe-08-modal-session-revoked": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "4.1 Modal — SessionRevokedModal (Session Killed & On-Chain Proof — Modal Level)",
+      "module": "Module 4 — Fullscreen SessionRevokedModal (On-Chain Proof)",
+      "invariants": [
+        "SessionRevokedModal is a fullscreen modal inside FullscreenModals (RootNavigator) covering both Bottom Tab Bar and Slim Top Header, using a #090B0E obsidian scrollable proof body with sticky SessionRevokedActions footer.",
+        "Owns RevocationProofHeader, DustClawbackAndSolscanCard, and SessionRevokedActions, styled with #12161C cards (1px solid #232A35), Emerald #10B981 safety confirmation, Crimson #EF4444 REVOKED badge, and JetBrains Mono tabular-nums amounts and Base58 hashes.",
+        "Presented fullscreen ONLY after MWA biometric kill_session confirms finality on Solana Devnet (never optimistically prior to finality), OR when tapping 'View Proof' for a revoked session on Vault.",
+        "Android hardware Back and 'Return to Vault' dismiss cleanly back to the Vault tab (never re-opening ReviewPaymentModal or sending any tx).",
+        "Provisioning a new ephemeral session via ProvisionSessionSheet (MWA register_session) auto-closes SessionRevokedModal on Devnet confirmation and lands directly on Vault displaying the fresh ACTIVE session.",
+        "killTxSignature, revokedSessionPubkey, is_active = false, sweptDustAmount (u64 6-decimal), protectedTreasuryAmount (u64 6-decimal), and Devnet instruction logs derive from SOLANA_ON_CHAIN (confirmed receipt + post-kill RPC read, or SUPABASE_BRIDGE verified on SOLANA_ON_CHAIN for historical 'View Proof'); developerMode and log accordion state live in LOCAL_CLIENT_STATE."
+      ],
+      "reopen_history": []
+    },
+    "fe-08a-comp-revocation-proof-header": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "4.2 Component — RevocationProofHeader",
+      "module": "Module 4 — Fullscreen SessionRevokedModal (On-Chain Proof)",
+      "invariants": [
+        "RevocationProofHeader is always rendered at the top of SessionRevokedModal's scrollable proof body, composing SecurityCard and StatusBadge.",
+        "Displays an Emerald (#10B981) safety shield mark, Crimson (#EF4444) 'REVOKED' StatusBadge ('REVOKED · is_active = false' when developerMode === true), and headline 'Agent Stopped · Funds Safe' (Inter SemiBold, #F8FAFC).",
+        "Renders a 3-step execution trace inside a #12161C SecurityCard (1px solid #232A35) with JetBrains Mono step indices: 01 'Threat Blocked' (killSource === 'escalation') or 'Session Halted' (killSource === 'manual_vault'), 02 'Key Revoked' (is_active = false confirmed on Devnet), and 03 'Treasury Safe' (SPL Delegate clawback/sweep verified).",
+        "is_active === false confirmation comes from SOLANA_ON_CHAIN (post-kill Devnet RPC verification), killSource comes from modal navigation context (LOCAL_CLIENT_STATE / SUPABASE_BRIDGE), and developerMode lives in LOCAL_CLIENT_STATE.",
+        "Read-only display header hydrated from SessionRevokedModal confirmed state with zero user tap actions or side effects."
+      ],
+      "reopen_history": []
+    },
+    "fe-08b-comp-dust-clawback-card": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "4.3 Component — DustClawbackAndSolscanCard",
+      "module": "Module 4 — Fullscreen SessionRevokedModal (On-Chain Proof)",
+      "invariants": [
+        "DustClawbackAndSolscanCard renders inside SessionRevokedModal's scrollable proof body directly below RevocationProofHeader, composing SecurityCard (#12161C, 1px solid #232A35), Base58Pill, and StatusBadge.",
+        "Displays JetBrains Mono tabular-nums proof rows from confirmed SOLANA_ON_CHAIN finality/RPC: Protected Treasury ('$X.XX USDC Safe' Emerald #10B981), Funds Swept Back ('+$0.00 USDC (Empty at rest)' when sweptDustAmount === 0n vs. highlighted Emerald '+$X.XX USDC Swept via SPL Delegate' when sweptDustAmount > 0n), Revoked Agent Key (Base58Pill + Crimson REVOKED StatusBadge), and Solscan Devnet Proof (killTxSignature Base58Pill + 'View on Solscan (Devnet) ↗' link to https://solscan.io/tx/<sig>?cluster=devnet).",
+        "Includes a collapsible 'Solana Devnet Log (vault::kill_session)' accordion starting collapsed (isLogsExpanded === false in LOCAL_CLIENT_STATE) that expands raw Devnet instruction logs in JetBrains Mono on tap.",
+        "protectedTreasuryAmount (6-decimal atomic u64), sweptDustAmount (6-decimal atomic u64), revokedSessionPubkey, killTxSignature, and Devnet log lines derive strictly from SOLANA_ON_CHAIN (confirmed kill_session receipt + post-kill RPC read, or SUPABASE_BRIDGE verified on SOLANA_ON_CHAIN for historical 'View Proof') with zero optimistic claims.",
+        "Supports off-chain clipboard copy on Base58Pills (full revokedSessionPubkey / killTxSignature), external browser launch for Devnet Solscan proof, and instant local accordion toggling."
+      ],
+      "reopen_history": []
+    },
+    "fe-08c-comp-session-revoked-actions": {
+      "status": "LOCKED",
+      "version": 2,
+      "title": "4.4 Component — SessionRevokedActions",
+      "module": "Module 4 — Fullscreen SessionRevokedModal (On-Chain Proof)",
+      "invariants": [
+        "SessionRevokedActions is the sticky #090B0E bottom footer inside SessionRevokedModal (1px solid #232A35 top divider), composing 48dp+ ActionButtons and launching ProvisionSessionSheet.",
+        "Renders Primary CTA Emerald (#10B981) 'Provision New Ephemeral Session' above Secondary CTA Outline (#232A35) 'Return to Vault'.",
+        "Guards against duplicate provisioning: 'Provision New Ephemeral Session' is hidden/disabled (showing 'Newer Session Already Active' note) when hasActiveSession === true on SOLANA_ON_CHAIN (e.g., viewing historical proof via 'View Proof').",
+        "Disables both buttons with 'Confirming on Devnet...' spinner while ProvisionSessionSheet MWA register_session confirmation is in flight.",
+        "hasActiveSession derives from SOLANA_ON_CHAIN (Devnet RPC), while ProvisionSessionSheet draft Base58 pubkey / optional local proxy URL & loading state live in LOCAL_CLIENT_STATE.",
+        "'Return to Vault' (off-chain) closes SessionRevokedModal onto Vault; 'Provision New Ephemeral Session' opens ProvisionSessionSheet (supporting POST /proxy/session/new returning { sessionPubkey } from X402SHIELD_PROXY per locked sec-04) -> MWA biometric register_session -> awaits Devnet finality -> triggers immediate Devnet RPC refresh -> auto-closes SessionRevokedModal straight onto Vault (ACTIVE)."
+      ],
+      "reopen_history": [
+        "v2: User approved updating Proxy URL fetch endpoint from GET /session-pubkey to POST /proxy/session/new to match locked backend sec-04/sec-15 in DATA_AND_INTERFACE_SPEC.md."
+      ]
+    },
+    "fe-09-screen-policy": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "5.1 PolicyScreen (Policy Tab — Screen Level)",
+      "module": "Module 5 — Policy Tab (Policy Guardrails & V12 Protection)",
+      "invariants": [
+        "PolicyScreen is the third tab inside MainTabs (below Slim Top Header and DegradedConnectionBanner), strictly dedicated to on-chain PolicyVault spending rules and V12 protocol protection with zero DEV or Demo Red-Team Mode controls.",
+        "Owns SpendCapsEditor, MerchantAllowlistCard, V12ProtectionCard, and sticky PolicySaveBar on a #090B0E obsidian canvas (#12161C cards, 1px solid #232A35 borders, #10B981 pull-to-refresh) with dynamic bottom scroll padding whenever PolicySaveBar is visible.",
+        "Shows #12161C loading skeletons on initial mount until PolicyVault PDA resolves from Devnet RPC (inline retry card on RPC failure; never displays fake default caps).",
+        "Persists draftPolicy in LOCAL_CLIENT_STATE across tab switches inside MainTabs until user signs MWA update_policy or taps 'Discard'; external RPC refresh updates draftPolicy only when hasUnsavedChanges === false (otherwise displays non-destructive 'On-chain policy updated — Discard draft to reload' prompt).",
+        "Enforces perTxCap > 0, rolling1hCap >= perTxCap, and valid Solana Base58 pubkeys on all allowlist entries—immediately rejecting 0x... hex strings with 'Must be a valid Solana Base58 address' and disabling save.",
+        "Committed perTxCap, rolling1hCap, and allowlistedPayToAtas (6-decimal atomic u64 + Base58) come from SOLANA_ON_CHAIN (PolicyVault PDA); friendly merchant labels come from SUPABASE_BRIDGE / curated directory; draftPolicy, validationErrors, hasUnsavedChanges, and developerMode live in LOCAL_CLIENT_STATE.",
+        "Fetches PolicyVault PDA on mount, pull-to-refresh, and post-MWA update_policy Devnet finality; 'Sign Policy Update via MWA' awaits Devnet confirmation and re-reads PolicyVault via RPC before clearing dirty state."
+      ],
+      "reopen_history": []
+    },
+    "fe-09a-comp-spend-caps-editor": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "5.2 Component — SpendCapsEditor",
+      "module": "Module 5 — Policy Tab (Policy Guardrails & V12 Protection)",
+      "invariants": [
+        "SpendCapsEditor is the first card inside PolicyScreen's scrollable body, composing SecurityCard (#12161C, 1px solid #232A35) and StatusBadge.",
+        "Replaces drag sliders with 3 one-tap Security Presets (Strict: $0.25/req · $2.00/hr; Balanced: $0.50/req · $5.00/hr; Power Agent: $2.00/req · $25.00/hr), quick USDC dollar chips ($0.25/$0.50/$1.00/$2.00 and $2.00/$5.00/$10.00/$25.00), and direct JetBrains Mono tabular-nums numeric USDC inputs.",
+        "Active matching preset highlights with a #10B981 border; manual non-preset edits display a 'CUSTOM' StatusBadge.",
+        "Displays read-only 'Spent this hour: $X.XX' reference from SOLANA_ON_CHAIN and inline Crimson #EF4444 validation errors if perTxCap <= 0 (empty/$0.00) or rolling1hCap < perTxCap, blocking PolicySaveBar save until resolved.",
+        "Always visible once PolicyScreen finishes loading; inputs and preset tiles disable only while MWA update_policy transaction is confirming on Devnet.",
+        "Committed baseline perTxCap, rolling1hCap, and current1hSpend (6-decimal atomic u64) come from SOLANA_ON_CHAIN (PolicyVault PDA); draftPerTxCap, draftRolling1hCap, active preset/custom state, and validation errors live in LOCAL_CLIENT_STATE with zero MWA prompt until PolicySaveBar confirmation."
+      ],
+      "reopen_history": []
+    },
+    "fe-09b-comp-merchant-allowlist": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "5.3 Component — MerchantAllowlistCard",
+      "module": "Module 5 — Policy Tab (Policy Guardrails & V12 Protection)",
+      "invariants": [
+        "MerchantAllowlistCard is the second card inside PolicyScreen's scrollable body below SpendCapsEditor, composing SecurityCard (#12161C, 1px solid #232A35), Base58Pill, StatusBadge, and ActionButton.",
+        "Header renders 'Trusted Services' (Simple View) or 'Allowlisted payTo ATAs' (developerMode === true) plus count pill; rows show friendly merchant label, payTo Base58Pill (tapping copies full Base58 pubkey), StatusBadge (ALLOWLISTED emerald, or PENDING ADD / PENDING REMOVE amber while unsaved in draft), and x Remove button.",
+        "Collapsible '+ Add Trusted Service' drawer starts collapsed and contains Quick-Add Presets (Firecrawl Devnet, Pyth Price Feeds, Birdeye Analytics, Switchboard Oracles with disabled 'Added' state when already listed) plus a Custom Service Form (label input, JetBrains Mono Base58 payTo input, 'Add to Draft' button).",
+        "Empty draft allowlist displays the soft amber notice 'No trusted services — every x402 payment will require biometric review'; all add/remove controls disable while MWA update_policy transaction is confirming on Devnet.",
+        "Inline crimson validation rejects 0x... hex strings ('Must be a valid Solana Base58 address'), malformed Base58 pubkeys, empty labels, and duplicate pubkeys already in draft while disabling 'Add to Draft'.",
+        "Committed allowlistedPayToAtas come from SOLANA_ON_CHAIN (PolicyVault PDA), friendly labels & Quick-Add directory come from SUPABASE_BRIDGE / curated static directory, and draftAllowlist, isAddDrawerOpen, customLabel, customPubkey, and validation errors live in LOCAL_CLIENT_STATE so all Policy changes commit together in one MWA update_policy tap."
+      ],
+      "reopen_history": []
+    },
+    "fe-09c-comp-v12-protection-card": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "5.4 Component — V12ProtectionCard",
+      "module": "Module 5 — Policy Tab (Policy Guardrails & V12 Protection)",
+      "invariants": [
+        "V12ProtectionCard is the third card inside PolicyScreen's scrollable body directly below MerchantAllowlistCard, composing SecurityCard (#12161C, 1px solid #232A35) and StatusBadge.",
+        "Header displays 'Built-In Scam & Exploit Shield' ('V12 Protocol Firewall' when developerMode === true) plus Emerald #10B981 'ALWAYS ON' StatusBadge.",
+        "Renders two non-toggleable locked-ON rows with lock icons and Emerald 'LOCKED ON' StatusBadges: 'Block ApproveChecked Spoofing' ('TransferChecked-only framing' in DEV mode) and 'SIWx Origin Binding' ('Verify HTTP 402 domain signature' in DEV mode).",
+        "Footer displays deterministic reassurance line: 'Enforced deterministically — cannot be disabled, and overrides are hard-locked when violated.'",
+        "Always visible on PolicyScreen with strictly zero toggle switches or disable actions (cannot be turned off by user or agent) and zero tap/MWA side effects.",
+        "Static enforcement invariants are backed by X402SHIELD_PROXY deterministic V12 checks and SOLANA_ON_CHAIN policy engine, while developerMode labels come from LOCAL_CLIENT_STATE and update instantaneously."
+      ],
+      "reopen_history": []
+    },
+    "fe-09d-comp-policy-save-bar": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "5.5 Component — PolicySaveBar",
+      "module": "Module 5 — Policy Tab (Policy Guardrails & V12 Protection)",
+      "invariants": [
+        "PolicySaveBar renders as a sticky #12161C bottom footer inside PolicyScreen (above Bottom Tab Bar, 1px solid #232A35 top border) only when hasUnsavedChanges === true (derived against SOLANA_ON_CHAIN baseline).",
+        "Displays 'Unsaved Policy Changes' indicator and side-by-side 48dp+ ActionButtons: 'Discard' (#232A35 outline) and 'Sign Policy Update via MWA' (#10B981 Emerald).",
+        "Disables both 'Discard' and 'Sign Policy Update via MWA' while inFlightTx === true ('Confirming on Devnet...' spinner; never optimistic).",
+        "Disables 'Sign Policy Update via MWA' whenever validationErrors.length > 0, including allowlist.length > 8 (PolicyVault 8-slot MerchantEntry limit in sec-07/sec-10), perTxCap <= 0, rolling1hCap < perTxCap, or invalid Base58 / 0x hex addresses.",
+        "Tapping 'Discard' resets draftPolicy in LOCAL_CLIENT_STATE to SOLANA_ON_CHAIN baseline and clears any 'On-chain policy updated — Discard draft to reload' prompt.",
+        "Tapping 'Sign Policy Update via MWA' executes MWA biometric update_policy (6-decimal atomic u64 caps + up to 8 allowlisted payTo pubkeys), awaits Devnet finality, syncs changed merchant_labels to SUPABASE_BRIDGE (sec-13), refreshes PolicyVault via Devnet RPC, and clears hasUnsavedChanges (cancelling MWA retains draftPolicy with inline error)."
+      ],
+      "reopen_history": []
+    },
+    "fe-10-supporting-sheets": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "6.1 Supporting Action & Confirm Sheets (WalletAccountSheet, VaultTransferModal, KillSessionConfirmModal, OverrideConfirmModal, ProvisionSessionSheet)",
+      "module": "Module 6 — Supporting Action & Confirm Sheets",
+      "invariants": [
+        "All 5 ActionAndDetailSheets compose SecurityCard, Base58Pill, StatusBadge, DevModeToggle, and 48dp+ ActionButtons with non-optimistic 'Confirming on Devnet...' loading states and backdrop/swipe dismiss locks during inFlightTx === true.",
+        "WalletAccountSheet hosts DevModeToggle, Demo Red-Team Mode toggle (updating LOCAL_CLIENT_STATE and SUPABASE_BRIDGE vaults.demo_red_team_mode via anon RLS, reverting on Supabase failure), standalone '30s Quick Tour' trigger, and 'Disconnect Wallet' (unsubscribes vault-ops-${vault_pda}, clears SecureStore authToken/ownerPubkey + local drafts, routes to ConnectWalletScreen).",
+        "VaultTransferModal computes amounts strictly in 6-decimal bigint atomic units (u64), supports idempotent user ATA creation on Withdraw, disables MWA confirm when amountAtomic === 0n, exceeds balance, or walletSolBalance < 0.01 SOL, and preserves input on cancel/error.",
+        "KillSessionConfirmModal propagates killSource ('escalation' | 'manual_vault') to SessionRevokedModal, displays exact SOLANA_ON_CHAIN agentUsdcBalance dust-sweep warning, and closes safely without duplicate tx if already killed externally.",
+        "OverrideConfirmModal opens ONLY from ReviewPaymentModal when v12Exploit === 'none' && !isExpired, re-enforces v12Exploit === 'none' internally, renders ZERO UNTRUSTED_AGENT_RUNTIME fields, sets escalations.signing_in_progress = true around MWA signing, and auto-disables at 00:00.",
+        "ProvisionSessionSheet calls POST <proxyUrl>/proxy/session/new (X402SHIELD_PROXY per sec-04/sec-15) returning { sessionPubkey } with manual Base58 fallback (rejecting 0x...), uses ttl_seconds = 86400 default for MWA register_session, and blocks duplicate provisioning when an active SessionKey exists on SOLANA_ON_CHAIN."
+      ],
+      "reopen_history": []
+    },
+    "fe-11-e2e-test-journeys": {
+      "status": "LOCKED",
+      "version": 1,
+      "title": "7.1 End-to-End Plain-English User Journeys & Verification Plan",
+      "module": "Module 7 — End-to-End Plain-English Test Plan",
+      "invariants": [
+        "Locks 8 plain-English end-to-end verification journeys (TC-E2E-01 through TC-E2E-08) aligned 1:1 with locked backend endpoints/tables/PDAs in DATA_AND_INTERFACE_SPEC.md.",
+        "TC-E2E-01 & TC-E2E-03 verify $0.01 Firecrawl drip_exact fast path (agent ATA EMPTY AT REST) and $0.85 clean over-limit MWA approve_override with escalations.signing_in_progress = true and Solscan Devnet (?cluster=devnet) proof.",
+        "TC-E2E-02 & TC-E2E-04 verify $25.00 prompt-injection siwx_origin_mismatch and ApproveChecked spoof V12 lockouts (hard-disabling Approve One-Time Override while confining untrusted strings inside UntrustedContextBox and keeping SessionKey ACTIVE on Deny).",
+        "TC-E2E-05 verifies mid-drip $0.01 dust clawback via MWA kill_session -> SessionRevokedModal (+$0.01 USDC Swept via SPL Delegate, is_active = false) -> recovery via POST /proxy/session/new + MWA register_session.",
+        "TC-E2E-06, TC-E2E-07, & TC-E2E-08 verify fresh MWA onboarding + PolicySaveBar update_policy + merchant_labels sync enforcement, 90s 00:00 auto-expiry ($0.00 spent), offline DegradedConnectionBanner, and Remember Me cold-restart session restoration."
+      ],
+      "reopen_history": []
+    }
+  }
+}

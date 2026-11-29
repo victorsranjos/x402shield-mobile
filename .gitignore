@@ -1,0 +1,49 @@
+# Dependencies & package managers
+node_modules/
+.pnpm-store/
+.pnp.*
+
+# Build outputs
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# Environment & secrets (never commit private keys, keystores, or live env files)
+.env
+.env.*
+!.env.example
+.x402shield-keystore.json
+*.keystore.json
+*-keypair.json
+*.pem
+*.key
+
+# Rust / Solana / Anchor
+target/
+.anchor/
+test-ledger/
+
+# Expo / React Native / Android
+.expo/
+.expo-shared/
+apps/mobile/android/.gradle/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+*.hprof
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+.DS_Store
+Thumbs.db
