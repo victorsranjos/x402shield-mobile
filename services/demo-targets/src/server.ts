@@ -93,10 +93,10 @@ export async function startDemoTargets(options?: {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  startDemoTargets({ useSolanaRpc: false })
+  startDemoTargets()
     .then((running) => {
       console.log(
-        `[demo-targets] Facilitator :${running.facilitatorPort} (${running.facilitatorPubkey}), Firecrawl :${running.firecrawlPort}, Rogue :${running.roguePort}`
+        `[demo-targets] Facilitator :${running.facilitatorPort} (${running.facilitatorPubkey}, rpc=${Boolean(process.env.SOLANA_RPC_URL)}), Firecrawl :${running.firecrawlPort}, Rogue :${running.roguePort}`
       );
     })
     .catch((err) => {

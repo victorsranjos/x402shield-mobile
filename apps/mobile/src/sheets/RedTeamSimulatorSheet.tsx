@@ -42,10 +42,12 @@ const SCENARIOS: Array<{
 export const RedTeamSimulatorSheet: React.FC = () => {
   const {
     redTeamSheetVisible,
+    reviewModal,
     uiPrefs,
     setRedTeamSheetVisible,
     updateProxyUrl,
     triggerDemoScenario,
+    refreshAll,
   } = useApp();
 
   const [proxyUrlInput, setProxyUrlInput] = useState(uiPrefs.proxyUrl);
@@ -60,6 +62,15 @@ export const RedTeamSimulatorSheet: React.FC = () => {
       setErrorMsg(null);
     }
   }, [redTeamSheetVisible, uiPrefs.proxyUrl]);
+
+  // Auto-dismiss simulator sheet the instant an escalation ReviewPaymentModal arrives
+  // so Android never stacks two React Native <Modal>s on top of each other.
+  useEffect(() => {
+    if (redTeamSheetVisible && reviewModal.visible) {
+      setActiveScenario(null);
+      setRedTeamSheetVisible(false);
+    }
+  }, [redTeamSheetVisible, reviewModal.visible, setRedTeamSheetVisible]);
 
   if (!redTeamSheetVisible) {
     return null;
@@ -79,6 +90,7 @@ export const RedTeamSimulatorSheet: React.FC = () => {
     try {
       await triggerDemoScenario(scenario);
       setRedTeamSheetVisible(false);
+      void refreshAll();
     } catch {
       setErrorMsg("Proxy unreachable — verify local x402Shield proxy is running");
     } finally {

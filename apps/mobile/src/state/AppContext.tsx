@@ -61,6 +61,7 @@ import {
   fetchPolicyVaultSnapshot,
   fetchSessionKeyAccount,
   fetchTransactionLogMessages,
+  invalidatePolicyVaultSnapshotCache,
 } from "../services/solanaRpc";
 import {
   denyEscalationOffChain,
@@ -252,6 +253,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const policyBaselineRef = useRef<PolicyBaseline | null>(null);
   const merchantLabelsRef = useRef<BridgeState["merchantLabels"]>([]);
   const bootedRef = useRef(false);
+  const lastSeenEventIdRef = useRef<string | null>(null);
   draftPolicyRef.current = draftPolicy;
   policyBaselineRef.current = policyBaseline;
   merchantLabelsRef.current = bridgeState.merchantLabels;
@@ -396,6 +398,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (rpcSnapshot.policyVault) {
           applyPolicySync(rpcSnapshot.policyVault, snapshot.merchantLabels);
+        }
+
+        if (snapshot.paymentEvents[0]?.id) {
+          lastSeenEventIdRef.current = snapshot.paymentEvents[0].id;
         }
 
         // Auto-open earliest pending escalation if not manually minimized
@@ -600,7 +606,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     unsubscribeRealtimeRef.current = unsubscribe;
+
+    // Lightweight foreground Supabase bridge poll (2s, zero Solana RPC unless a new event lands).
+    // Necessary because Supabase Realtime postgres_changes WAL checks do not forward custom
+    // PostgREST headers (`x-vault-pda`) used by fail-closed RLS.
+    let pollInFlight = false;
+    const bridgePollTimer = setInterval(() => {
+      if (pollInFlight || AppState.currentState !== "active") return;
+      pollInFlight = true;
+      void fetchCatchUpSnapshot(vaultPda)
+        .then((snapshot) => {
+          setBridgeState((prev) => ({
+            ...prev,
+            vaultConfig: snapshot.vaultConfig ?? prev.vaultConfig,
+            merchantLabels: snapshot.merchantLabels,
+            paymentEvents: snapshot.paymentEvents,
+            pendingEscalations: snapshot.pendingEscalations,
+            pastEscalations: snapshot.pastEscalations,
+            holdWindowSec: snapshot.vaultConfig?.hold_window_sec ?? prev.holdWindowSec,
+          }));
+
+          const newestEventId = snapshot.paymentEvents[0]?.id ?? null;
+          if (newestEventId && newestEventId !== lastSeenEventIdRef.current) {
+            lastSeenEventIdRef.current = newestEventId;
+            invalidatePolicyVaultSnapshotCache(ownerPubkey);
+            void syncOnChainVault(ownerPubkey);
+          }
+
+          const firstPending = snapshot.pendingEscalations[0];
+          if (
+            firstPending &&
+            !minimizedEscalationIdsRef.current.has(firstPending.id)
+          ) {
+            setReviewModal((prev) =>
+              prev.visible ? prev : { visible: true, escalationId: firstPending.id }
+            );
+          }
+        })
+        .catch(() => {
+          // Transient poll errors are tolerated; next tick recovers cleanly
+        })
+        .finally(() => {
+          pollInFlight = false;
+        });
+    }, 2000);
+
     return () => {
+      clearInterval(bridgePollTimer);
       unsubscribe();
       unsubscribeRealtimeRef.current = null;
     };
